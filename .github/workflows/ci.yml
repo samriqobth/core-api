@@ -26,6 +26,9 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+        persist-credentials: false
 
     # PHP 8.4, not 8.2: this job resolves without a lock file, and the only APNs chain without security
     # advisories (laravel-notification-channels/apn 6, edamov/pushok 0.19, web-token/jwt-library 4) needs
@@ -82,3 +85,27 @@ jobs:
         disable_search: true
         flags: backend
         fail_ci_if_error: false
+
+    # Analyze only trusted events: GitHub does not expose secrets to fork PRs.
+    - name: Require SonarQube analysis inputs
+      if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]') }}
+      env:
+        SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      run: |
+        test -s coverage/clover.xml || { echo 'Missing Clover coverage report'; exit 1; }
+        test -n "$SONAR_TOKEN" || { echo 'SONAR_TOKEN is not configured'; exit 1; }
+
+    - name: SonarQube Cloud analysis
+      if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]') }}
+      uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+      env:
+        SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      with:
+        args: >
+          -Dsonar.host.url=https://sonarcloud.io
+          -Dsonar.organization=samriqobth
+          -Dsonar.projectKey=samriqobth_core-api
+          -Dsonar.sources=.
+          -Dsonar.tests=tests
+          -Dsonar.exclusions=tests/**,vendor/**,coverage/**
+          -Dsonar.php.coverage.reportPaths=coverage/clover.xml
