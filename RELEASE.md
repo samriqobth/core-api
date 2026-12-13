@@ -1,3 +1,9 @@
+# v2.0.9 — Numeric Redis database selection
+
+All four Redis connections use the effective numeric database index. This preserves the previous PhpRedis key prefixes and avoids invalid SELECT arguments in Predis.
+
+Before upgrading, verify that CACHE_URL (including its port, database and query options) points to the intended Redis instance. A URL without a database path falls back to REDIS_DATABASE, which defaults to zero. Replace any nonnumeric database setting before deployment. Deploy the matching Platform configuration, rebuild cached configuration and restart long-lived workers together. No key flush or data migration is required when the endpoint, database and prefix are unchanged.
+
 > v2.0.8 ~ "The first account, made during the install"
 
 # v2.0.8 — The first account, made during the install
